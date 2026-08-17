@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Podcast Generator</title>
+<style>
+  :root {
+    --bg: #faf9f7;
+    --bg-card: #ffffff;
+    --bg-inset: #f1efec;
+    --text: #1f1e1c;
+    --text-dim: #6f6b64;
+    --border: #e6e2dc;
+    --accent: #4a63e7;
+    --accent-soft: #eef0fd;
+    --host-a: #4a63e7;
+    --host-b: #c2571f;
+    --danger: #c03e3e;
+    --ok: #178a5c;
+    --shadow: 0 1px 3px rgba(30,25,15,.06), 0 8px 28px rgba(30,25,15,.07);
+  }
+  [data-theme="dark"] {
+    --bg: #16181d;
+    --bg-card: #1e2128;
+    --bg-inset: #262a33;
+    --text: #e8e6e1;
+    --text-dim: #9a978f;
+    --border: #32363f;
+    --accent: #8b9cf5;
+    --accent-soft: #262c45;
+    --host-a: #8b9cf5;
+    --host-b: #e59b6b;
+    --danger: #e07a7a;
+    --ok: #5cc79a;
+    --shadow: 0 1px 3px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 24px 80px; }
+
+  .hero { text-align: center; padding: 20px 0 6px; }
+  .hero .logo { font-size: 36px; }
+  .hero h1 { font-size: 26px; margin: 8px 0 4px; letter-spacing: -.02em; }
+  .hero p { color: var(--text-dim); margin: 0 auto 22px; max-width: 500px; font-size: 14px; }
+  .inputrow { display: flex; gap: 10px; max-width: 620px; margin: 0 auto; }
+  .inputrow input {
+    flex: 1; padding: 13px 16px; font-size: 15px; color: var(--text);
+    background: var(--bg-card); border: 1.5px solid var(--border); border-radius: 12px;
+    outline: none; transition: border-color .15s;
+  }
+  .inputrow input:focus { border-color: var(--accent); }
+  .inputrow .ctl { padding: 12px 14px; font-size: 16px; border-radius: 12px; }
+  .genrow { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .lenlabel { font-size: 13px; color: var(--text-dim); }
+  .lengths { display: inline-flex; background: var(--bg-inset); border-radius: 10px; padding: 3px; }
+  .lengths button {
+    border: none; background: transparent; color: var(--text-dim); font-size: 13px; font-weight: 600;
+    padding: 6px 14px; border-radius: 8px; cursor: pointer;
+  }
+  .lengths button.sel { background: var(--bg-card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  select.vsel {
+    padding: 7px 10px; font-size: 13px; color: var(--text); background: var(--bg-card);
+    border: 1px solid var(--border); border-radius: 10px; outline: none; cursor: pointer;
+  }
+  .examples { margin-top: 14px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .chip {
+    font-size: 12.5px; color: var(--text-dim); background: var(--bg-card);
+    border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  }
+  .chip:hover { color: var(--text); border-color: var(--text-dim); }
+
+  button.primary {
+    padding: 13px 22px; font-size: 15px; font-weight: 600; color: #fff;
+    background: var(--accent); border: none; border-radius: 12px; cursor: pointer;
+    transition: filter .15s;
+  }
+  button.primary:hover { filter: brightness(1.08); }
+
+  .lib { margin-top: 36px; }
+  .lib h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); margin: 0 0 10px 4px; }
+  .ep {
+    display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 8px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+  }
+  .ep.ready { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  .ep.ready:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+  .ep.playing-now { border-color: var(--accent); }
+  .ep.busy { opacity: .85; }
+  .ep .art {
+    width: 44px; height: 44px; border-radius: 12px; flex: none; font-size: 20px;
+    display: flex; align-items: center; justify-content: center; background: var(--accent-soft);
+    position: relative;
+  }
+  /* Ready rows: hovering turns the artwork into a play tile. */
+  .art-play {
+    position: absolute; inset: 0; border-radius: 12px; background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 15px;
+    opacity: 0; transition: opacity .15s;
+  }
+  .ep.ready:hover .art-play { opacity: 1; }
+  .ep .info { flex: 1; min-width: 0; }
+  .ep .t { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ep .m { font-size: 12.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ep .side { flex: none; text-align: right; min-width: 150px; }
+  .ep .stage { font-size: 12px; color: var(--text-dim); margin-bottom: 5px; }
+  .ep .stage.err { color: var(--danger); }
+  .ep .stage.ok { color: var(--ok); font-weight: 600; }
+  .minibar { height: 4px; border-radius: 2px; background: var(--bg-inset); overflow: hidden; width: 150px; margin-left: auto; }
+  .minibar .f { height: 100%; background: var(--accent); border-radius: 2px; transition: width .3s linear; }
+  .ep .actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; align-items: center; }
+  .tiny {
+    border: 1px solid var(--border); background: transparent; color: var(--text-dim);
+    border-radius: 8px; padding: 3px 10px; font-size: 12px; cursor: pointer;
+  }
+  .tiny:hover { color: var(--text); }
+  .tiny.warn { color: var(--danger); border-color: var(--danger); }
+  .rowplay {
+    border: none; border-radius: 50%; width: 34px; height: 34px; cursor: pointer;
+    background: var(--accent); color: #fff; font-size: 13px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .rowplay:hover { filter: brightness(1.08); }
+  .empty { text-align: center; color: var(--text-dim); font-size: 13.5px; padding: 22px; border: 1.5px dashed var(--border); border-radius: 14px; }
+
+  .player-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px;
+    box-shadow: var(--shadow); padding: 24px; margin-top: 8px;
+    position: sticky; top: 16px; z-index: 5;
+  }
+  .paper-title { font-size: 18px; font-weight: 650; letter-spacing: -.01em; margin: 0 0 2px; }
+  .paper-meta { font-size: 12.5px; color: var(--text-dim); margin-bottom: 4px; }
+  .tagline { font-size: 13.5px; color: var(--text-dim); font-style: italic; }
+  .controls { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+  .playbtn {
+    width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer;
+    background: var(--accent); color: #fff; font-size: 20px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--bg-inset); overflow: hidden; }
+  .bar .fill { height: 100%; width: 0%; background: var(--accent); border-radius: 3px; transition: width .3s linear; }
+  .ctl {
+    border: 1px solid var(--border); background: var(--bg-card); color: var(--text-dim);
+    border-radius: 10px; padding: 8px 12px; font-size: 13px; cursor: pointer; flex: none;
+  }
+  .ctl:hover { color: var(--text); }
+  .status-line { font-size: 12.5px; color: var(--text-dim); margin-top: 12px; min-height: 18px; }
+
+  .transcript { margin-top: 26px; display: flex; flex-direction: column; gap: 6px; }
+  .seg { display: flex; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid transparent; cursor: pointer; }
+  .seg:hover { background: var(--bg-inset); }
+  .seg.current { background: var(--accent-soft); border-color: var(--accent); }
+  .seg .who {
+    flex: none; width: 34px; height: 34px; border-radius: 50%; font-size: 12.5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; color: #fff; margin-top: 2px;
+  }
+  .seg[data-speaker="A"] .who { background: var(--host-a); }
+  .seg[data-speaker="B"] .who { background: var(--host-b); }
+  .seg .txt { flex: 1; }
+  .seg .name { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); margin-bottom: 2px; }
+
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 12px;
+    font-size: 13.5px; box-shadow: var(--shadow); max-width: 84vw; z-index: 50;
+    opacity: 0; pointer-events: none; transition: opacity .25s;
+  }
+  .toast.show { opacity: 1; }
+  .backlink { background:none; border:none; color: var(--text-dim); font-size: 13px; cursor: pointer; padding: 0 0 14px; }
+  .backlink:hover { color: var(--text); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HOME (input + library; playback lives here too) ============ -->
+  <section id="view-home">
+    <div class="hero">
+      <div class="logo">&#127911;</div>
+      <h1>Podcast Generator</h1>
+      <p><strong>Turn anything into a podcast</strong> — a paper, a link, a topic, or a document. An agent researches it, writes a two-host deep-dive, and records it; press play right here when it's ready.</p>
+      <div class="inputrow">
+        <input id="source-input" type="text" placeholder="arXiv link, any URL, a topic — or attach a document…" spellcheck="false"
+               onkeydown="if(event.key==='Enter')createEpisode()">
+        <button class="ctl" id="btn-attach" title="Upload a document (.pdf, .docx, .txt, .md, .csv)"
+                onclick="document.getElementById('file-input').click()">&#128206;</button>
+        <button class="primary" id="btn-generate" onclick="createEpisode()">Generate</button>
+        <input id="file-input" type="file" class="hidden" accept=".pdf,.docx,.txt,.md,.csv"
+               onchange="if(this.files[0])createFileEpisode(this.files[0]);this.value=''">
+      </div>
+      <div class="genrow">
+        <span class="lenlabel">Length</span>
+        <div class="lengths" id="lengths">
+          <button data-min="2" onclick="setLen(2)">2 min</button>
+          <button data-min="5" class="sel" onclick="setLen(5)">5 min</button>
+          <button data-min="10" onclick="setLen(10)">10 min</button>
+        </div>
+        <span class="lenlabel">&nbsp; Hosts</span>
+        <select class="vsel" id="voice-a" onchange="saveVoiceSettings()" title="Voice for Alex (the guide)"></select>
+        <select class="vsel" id="voice-b" onchange="saveVoiceSettings()" title="Voice for Sam (the expert)"></select>
+      </div>
+      <div class="examples">
+        <button class="chip" onclick="useExample('https://arxiv.org/abs/1706.03762')">Attention Is All You Need</button>
+        <button class="chip" onclick="useExample('https://arxiv.org/abs/2212.08073')">Constitutional AI</button>
+        <button class="chip" onclick="useExample('the current state of solid-state batteries')">Solid-state batteries (topic)</button>
+      </div>
+    </div>
+    <div class="lib">
+      <h2>Your episodes</h2>
+      <div id="ep-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ TRANSCRIPT VIEW (optional — playback works without it) ============ -->
+  <section id="view-player" class="hidden">
+    <button class="backlink" onclick="closePlayerView()">&larr; Library</button>
+    <div class="player-card">
+      <h2 class="paper-title" id="ep-title"></h2>
+      <div class="paper-meta" id="ep-meta"></div>
+      <div class="tagline" id="ep-tagline"></div>
+      <div class="controls">
+        <button class="playbtn" id="btn-play" onclick="toggleFromView()">&#9654;</button>
+        <div class="bar"><div class="fill" id="bar-fill"></div></div>
+        <button class="ctl" id="btn-speed" onclick="cycleSpeed()">1&times;</button>
+      </div>
+      <div class="status-line" id="status-line"></div>
+    </div>
+    <div class="transcript" id="transcript"></div>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+// ===========================================================================
+// Architecture: the page is a THIN VIEW. Episode generation (research →
+// script → per-segment audio) is ONE headless copilot run in the Rowboat
+// main process — it survives this page unmounting entirely. The agent uses
+// its own tools (web-search / fetch-url / parseFile / LLMParse for the
+// source, app-set-data for script.json, text-to-speech for the mp3s) and
+// this page just polls data/ and renders what exists. Playback is a single
+// GLOBAL engine: play from the library row directly; the transcript view is
+// an optional deeper look at the same playback state.
+// ===========================================================================
+
+const APP_FOLDER = 'podcast-generator';
+const POLL_MS = 4000;
+
+// ---------------------------------------------------------------------------
+// Host API + data layer
+// ---------------------------------------------------------------------------
+
+const sleepMs = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function api(path, body) {
+  for (let waited = 0; ; ) {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'X-Rowboat-App': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    let json = null;
+    try { json = await res.json(); } catch { /* non-JSON error body */ }
+    // 429 = the copilot lane is briefly taken — ride it out, don't fail.
+    if (res.status === 429 && waited < 90000) {
+      await sleepMs(15000);
+      waited += 15000;
+      continue;
+    }
+    if (!res.ok) {
+      const msg = (json && json.error && json.error.message) || ('HTTP ' + res.status);
+      const err = new Error(msg);
+      err.status = res.status;
+      throw err;
+    }
+    return json;
+  }
+}
+
+const dataUrl = (p) => '/_rowboat/data/' + p.split('/').map(encodeURIComponent).join('/');
+
+async function dataGetJson(p, fallback) {
+  const res = await fetch(dataUrl(p));
+  if (!res.ok) return fallback;
+  try { return await res.json(); } catch { return fallback; }
+}
+async function dataPut(p, body) {
+  const res = await fetch(dataUrl(p), { method: 'PUT', headers: { 'X-Rowboat-App': '1' }, body });
+  if (!res.ok) throw new Error('Saving ' + p + ' failed (HTTP ' + res.status + ')');
+}
+const dataPutJson = (p, obj) => dataPut(p, JSON.stringify(obj));
+async function dataDelete(p) {
+  await fetch(dataUrl(p), { method: 'DELETE', headers: { 'X-Rowboat-App': '1' } }).catch(() => {});
+}
+async function dataList(dir) {
+  const res = await fetch('/_rowboat/data?list=' + encodeURIComponent(dir));
+  if (!res.ok) return [];
+  const { entries } = await res.json();
+  return entries || [];
+}
+
+// ---------------------------------------------------------------------------
+// Theme + host live-reload opt-out
+// ---------------------------------------------------------------------------
+
+fetch('/_rowboat/app').then(r => r.json()).then(info => {
+  document.documentElement.dataset.theme = info.theme || 'light';
+}).catch(() => {});
+try {
+  const es = new EventSource('/_rowboat/events');
+  es.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'theme') document.documentElement.dataset.theme = msg.theme;
+    } catch {}
+  };
+} catch {}
+
+// CRITICAL: the host injects a live-reload client that HARD-RELOADS the page
+// on any data/ change unless this handler cancels it. This app (and its
+// agent) write into data/ constantly during generation — without
+// preventDefault the page reload-loops. We render from data/ ourselves, so
+// cancel and use the signal to refresh immediately instead of waiting for
+// the next poll.
+let dataChangeTimer = null;
+window.addEventListener('rowboat:data-change', (e) => {
+  e.preventDefault();
+  clearTimeout(dataChangeTimer);
+  dataChangeTimer = setTimeout(() => { void tick(); }, 250);
+});
+
+// ---------------------------------------------------------------------------
+// UI helpers
+// ---------------------------------------------------------------------------
+
+const $ = (id) => document.getElementById(id);
+let toastTimer = null;
+function toast(msg, ms) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms || 4200);
+}
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+function useExample(v) { $('source-input').value = v; createEpisode(); }
+let chosenLen = 5;
+function setLen(min) {
+  chosenLen = min;
+  document.querySelectorAll('#lengths button').forEach(b => b.classList.toggle('sel', Number(b.dataset.min) === min));
+}
+
+// ---------------------------------------------------------------------------
+// Voices — pick the two hosts; persisted to data/settings.json
+// ---------------------------------------------------------------------------
+
+const VOICE_OPTIONS = [
+  { name: 'Jessica', id: 'cgSgspJ2msm6clMCkdW9', blurb: 'expressive, curious' },
+  { name: 'Matilda', id: 'XrExE9yKIg1WjnnlVkGX', blurb: 'warm, friendly' },
+  { name: 'Alice',   id: 'Xb7hH8MSUJpSbSDYk0k2', blurb: 'confident, British' },
+  { name: 'Laura',   id: 'FGY2WhTYpPnrIDTdsKH5', blurb: 'upbeat, bright' },
+  { name: 'Brian',   id: 'nPczCjzI2devNBz1zQrb', blurb: 'deep, steady' },
+  { name: 'George',  id: 'JBFqnCBsd6RMkjVDRZzb', blurb: 'warm, British storyteller' },
+  { name: 'Charlie', id: 'IKne3meq5aSn9XLyUdCD', blurb: 'casual, quick' },
+  { name: 'Liam',    id: 'TX3LPaxmHKxFdv7VOQHJ', blurb: 'young, energetic' },
+];
+const VOICES = { A: 'cgSgspJ2msm6clMCkdW9', B: 'nPczCjzI2devNBz1zQrb' }; // Jessica + Brian
+
+function voiceName(id) {
+  const v = VOICE_OPTIONS.find(o => o.id === id);
+  return v ? v.name : 'Custom';
+}
+
+function populateVoiceSelects() {
+  for (const [sel, key] of [['voice-a', 'A'], ['voice-b', 'B']]) {
+    const el = $(sel);
+    el.innerHTML = VOICE_OPTIONS.map(o =>
+      '<option value="' + o.id + '"' + (o.id === VOICES[key] ? ' selected' : '') + '>'
+      + (key === 'A' ? 'Alex: ' : 'Sam: ') + o.name + '</option>').join('');
+  }
+}
+
+async function loadVoiceSettings() {
+  const s = await dataGetJson('settings.json', null);
+  if (s && s.voiceA) VOICES.A = s.voiceA;
+  if (s && s.voiceB) VOICES.B = s.voiceB;
+  populateVoiceSelects();
+}
+
+async function saveVoiceSettings() {
+  VOICES.A = $('voice-a').value;
+  VOICES.B = $('voice-b').value;
+  await dataPutJson('settings.json', { voiceA: VOICES.A, voiceB: VOICES.B }).catch(() => {});
+  toast('Hosts set: ' + voiceName(VOICES.A) + ' & ' + voiceName(VOICES.B) + ' — applies to new episodes.');
+}
+
+// ---------------------------------------------------------------------------
+// Episode store — episodes.json is app-owned; script/audio are agent-written
+// ---------------------------------------------------------------------------
+
+let episodes = [];
+
+async function loadEpisodes() {
+  const stored = await dataGetJson('episodes.json', { episodes: [] });
+  episodes = Array.isArray(stored.episodes) ? stored.episodes : [];
+}
+async function saveEpisodes() {
+  await dataPutJson('episodes.json', { episodes });
+}
+const findEp = (id) => episodes.find(e => e.id === id);
+
+// ---------------------------------------------------------------------------
+// Source detection
+// ---------------------------------------------------------------------------
+
+function parseArxivId(input) {
+  const s = input.trim();
+  let m = s.match(/arxiv\.org\/(?:abs|pdf|html)\/([a-z-]+(?:\.[A-Z]{2})?\/\d{7}|\d{4}\.\d{4,5})(v\d+)?/i);
+  if (m) return m[1] + (m[2] || '');
+  m = s.match(/^(\d{4}\.\d{4,5})(v\d+)?$/);
+  if (m) return m[1] + (m[2] || '');
+  return null;
+}
+
+function detectSource(input) {
+  const v = input.trim();
+  if (!v) return null;
+  const arxivId = parseArxivId(v);
+  if (arxivId) return { type: 'arxiv', value: arxivId, label: 'arXiv:' + arxivId };
+  if (/^https?:\/\//i.test(v)) {
+    let host = v; try { host = new URL(v).hostname; } catch {}
+    return { type: 'url', value: v, label: host };
+  }
+  if (v.length < 3) return null;
+  return { type: 'topic', value: v, label: 'Topic' };
+}
+
+// ---------------------------------------------------------------------------
+// The agent prompt — the whole generation pipeline lives in this one run
+// ---------------------------------------------------------------------------
+
+function episodePrompt(ep) {
+  const totalWords = ep.lengthMin * 150;
+  const segTarget = Math.round(totalWords / 50);
+  const epDir = 'apps/' + APP_FOLDER + '/data/episodes/' + ep.id;
+
+  const sourceStep = {
+    arxiv: 'Fetch https://arxiv.org/abs/' + ep.source.value + ' with fetch-url; also try https://arxiv.org/html/'
+      + ep.source.value + ' for the full text (fine if it 404s — the abstract is enough).',
+    url: 'Fetch ' + ep.source.value + ' with fetch-url and use the page content.',
+    topic: 'Use web-search on the topic, then fetch-url the 2-3 most substantive results. Topic: ' + ep.source.value,
+    file: 'The user uploaded a document at "' + ep.source.value + '" (path is workspace-relative — pass it exactly). '
+      + 'Extract its content with parseFile; if that yields little or fails (e.g. a scanned PDF), use LLMParse on the same path.',
+  }[ep.source.type];
+
+  return [
+    'Produce a podcast episode for the "' + APP_FOLDER + '" Rowboat app, start to finish. No user is present.',
+    '',
+    '## Step 1 — Gather the material',
+    sourceStep,
+    '',
+    '## Step 2 — Write the script',
+    'A two-host "Deep Dive" (NotebookLM-style audio overview):',
+    '- Host A is Alex: curious guide — frames questions, reacts, keeps momentum, speaks for the listener.',
+    '- Host B is Sam: the expert — clear explanations, vivid analogies, concrete numbers, honest caveats.',
+    '- Warm and conversational, natural hand-offs ("Right—", "Okay wait,", "Exactly, and—").',
+    '- Written for the EAR: no citations, no LaTeX, no URLs; spell out acronyms on first use.',
+    '- ' + (segTarget - 1) + ' to ' + (segTarget + 1) + ' segments (~' + totalWords + ' words total), each segment at most 55 words.',
+    '- Alternate A and B naturally; A opens with a hook, A closes with a warm outro.',
+    '- Cover: the hook / why care, context, the core idea, how it works, a concrete example or analogy, results with real numbers, limitations, and the takeaway.',
+    '',
+    'Save the script with ONE app-set-data call:',
+    '- appFolder: "' + APP_FOLDER + '"',
+    '- file: "episodes/' + ep.id + '/script.json"',
+    '- data: {"title": <short episode title>, "tagline": <one-line hook>, "segments": [{"speaker": "A"|"B", "text": <string>}, ...]}',
+    '',
+    '## Step 3 — Record every segment',
+    'For EACH segment i (0-indexed, in order), call text-to-speech with:',
+    '- text: the segment text',
+    '- voiceId: "' + VOICES.A + '" when speaker is A, "' + VOICES.B + '" when speaker is B',
+    '- outputPath: "' + epDir + '/seg-<i as 3 digits>.mp3"  (e.g. seg-000.mp3, seg-001.mp3, …)',
+    'You may issue several text-to-speech calls in parallel in one message. Every segment in script.json MUST get its mp3.',
+    'If some seg-*.mp3 files already exist (this is a resume), keep them and only record the missing ones.',
+    '',
+    '## Step 4 — Finish',
+    'Verify every segment file exists (file-exists), then end with the summary "Episode ready: <title>".',
+    'If you cannot complete any step, end with "FAILED: <one-line reason>".',
+  ].join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// Generation driver: launch one copilot run per episode, render from disk
+// ---------------------------------------------------------------------------
+
+let launchInFlight = null; // episode id whose copilot/run HTTP call is open in THIS page
+const MAX_AUTO_RESUMES = 3;
+
+// "Run 2026-…-000 failed: name: AI_APICallError\nresponseBody: Unauthorized"
+// → "Model call rejected: Unauthorized". The run id is noise; the cause is
+// what matters (full text stays in the hover).
+function cleanRunError(msg) {
+  let m = String(msg || '').replace(/^Run \S+ failed:?\s*/i, '').trim();
+  const body = m.match(/responseBody:\s*([\s\S]{1,160})/);
+  if (body) return 'Model call rejected: ' + body[1].trim();
+  return m.replace(/^name:\s*/i, '') || 'Run failed';
+}
+
+async function launchEpisode(ep) {
+  launchInFlight = ep.id;
+  ep.status = 'working';
+  ep.startedAt = new Date().toISOString();
+  ep.lastProgressAt = ep.startedAt;
+  renderLibrary();
+  await saveEpisodes().catch(() => {});
+  try {
+    const { text } = await api('/_rowboat/copilot/run', { prompt: episodePrompt(ep) });
+    await reconcileEpisode(ep); // disk is the truth; the summary only adds a reason
+    if (ep.status === 'stopped') { /* user stopped it mid-run — leave as-is */ }
+    else if (ep.status !== 'ready') {
+      ep.status = 'failed';
+      ep.error = /^\s*FAILED:/i.test(text || '')
+        ? (text || '').trim().slice(0, 200)
+        : 'Run finished but audio is incomplete — hit Resume.';
+    }
+  } catch (e) {
+    if (e.status === 429) {
+      // Another run for this app is already executing (an orphan from a
+      // previous page). That's a LIVENESS signal — reset the stall clock,
+      // refund the auto-resume budget this probe consumed, and let the poll
+      // pick up the live run's output.
+      ep.lastProgressAt = new Date().toISOString();
+      ep.resumes = Math.max(0, (ep.resumes || 0) - 1);
+      return;
+    }
+    await reconcileEpisode(ep);
+    if (ep.status !== 'ready' && ep.status !== 'stopped') {
+      // A run that dies within seconds is usually a transient backend blip —
+      // requeue with a short delay (twice) before surfacing the failure.
+      const quick = ep.startedAt && Date.now() - Date.parse(ep.startedAt) < 90000;
+      if (quick && (ep.quickRetries || 0) < 2) {
+        ep.quickRetries = (ep.quickRetries || 0) + 1;
+        ep.status = 'queued';
+        ep.notBefore = Date.now() + 20000;
+        ep.error = undefined;
+      } else {
+        ep.status = 'failed';
+        ep.error = cleanRunError(e.message);
+      }
+    }
+  } finally {
+    launchInFlight = null;
+    renderLibrary();
+    await saveEpisodes().catch(() => {});
+  }
+}
+
+// Read an episode's true state off disk: script.json + which segments exist.
+async function reconcileEpisode(ep) {
+  const script = await dataGetJson('episodes/' + ep.id + '/script.json', null);
+  if (!script || !Array.isArray(script.segments) || !script.segments.length) return;
+  ep.title = script.title || ep.title;
+  ep.tagline = script.tagline || ep.tagline;
+  ep.segCount = script.segments.length;
+  const entries = await dataList('episodes/' + ep.id);
+  const have = new Set();
+  for (const e of entries) {
+    const m = e.path.match(/seg-(\d{3})\.mp3$/);
+    if (m && e.size > 0) have.add(Number(m[1]));
+  }
+  ep.doneCount = have.size;
+  if (ep.doneCount >= ep.segCount && ep.segCount > 0) {
+    if (ep.status !== 'ready') toast('“' + (ep.title || 'Episode') + '” is ready to play.');
+    ep.status = 'ready';
+    ep.error = undefined;
+  }
+}
+
+// One global tick: refresh working episodes from disk, auto-resume stalled
+// runs (e.g. Rowboat was quit mid-generation), and launch the next queued
+// episode when the lane is free.
+//
+// Liveness: a run this page didn't launch is invisible except through the
+// files it writes. If a 'working' episode shows no new files for STALL_MS,
+// relaunch it — a live run rejects the relaunch with 429 (one run per app),
+// which itself proves liveness and resets the clock. Dead runs resume
+// within ~2½ minutes, at most MAX_AUTO_RESUMES times.
+const STALL_MS = 150 * 1000;
+const pageBootAt = Date.now();
+
+let ticking = false;
+async function tick() {
+  if (ticking) return;
+  ticking = true;
+  try {
+    let changed = false;
+    for (const ep of episodes) {
+      if (ep.status !== 'working') continue;
+      const before = [ep.status, ep.segCount, ep.doneCount].join(':');
+      await reconcileEpisode(ep);
+      if (before !== [ep.status, ep.segCount, ep.doneCount].join(':')) {
+        ep.lastProgressAt = new Date().toISOString();
+        ep.resumes = 0; // progress = healthy; reset both retry budgets
+        ep.quickRetries = 0;
+        changed = true;
+      }
+      if (ep.status !== 'working' || launchInFlight === ep.id) continue;
+
+      const lastSign = Math.max(
+        ep.lastProgressAt ? Date.parse(ep.lastProgressAt) : 0,
+        ep.startedAt ? Date.parse(ep.startedAt) : 0,
+        pageBootAt,
+      );
+      if (Date.now() - lastSign > STALL_MS) {
+        if ((ep.resumes || 0) >= MAX_AUTO_RESUMES) {
+          ep.status = 'failed';
+          ep.error = 'Kept stalling — hit Resume to try again.';
+          changed = true;
+        } else {
+          ep.resumes = (ep.resumes || 0) + 1;
+          void launchEpisode(ep); // 429 inside = run alive → clock resets
+        }
+      }
+    }
+    const anyWorking = episodes.some(e => e.status === 'working') || launchInFlight;
+    if (!anyWorking) {
+      const next = episodes.find(e => e.status === 'queued' && (!e.notBefore || Date.now() >= e.notBefore));
+      if (next) void launchEpisode(next); // sets status/render itself
+    }
+    if (changed) await saveEpisodes().catch(() => {});
+    // Re-render whenever anything is in flight so the stage label stays live.
+    if (changed || episodes.some(e => e.status === 'working' || e.status === 'queued')) {
+      renderLibrary();
+    }
+  } finally {
+    ticking = false;
+  }
+}
+setInterval(tick, POLL_MS);
+
+// ---------------------------------------------------------------------------
+// Global playback engine — one audio element, view-independent
+// ---------------------------------------------------------------------------
+
+const player = {
+  epId: null,
+  segments: [],   // { speaker, text, i, el?, blobUrl? }
+  title: '',
+  idx: -1,
+  playing: false,
+  speed: 1,
+  audio: new Audio(),
+};
+player.audio.addEventListener('ended', () => advance(player.idx + 1));
+player.audio.addEventListener('timeupdate', renderPlaybackUI);
+
+const segFile = (id, i) => 'episodes/' + id + '/seg-' + String(i).padStart(3, '0') + '.mp3';
+function speakerName(s) { return s === 'A' ? 'Alex' : 'Sam'; }
+
+async function loadIntoPlayer(id) {
+  if (player.epId === id) return true;
+  const ep = findEp(id);
+  const script = await dataGetJson('episodes/' + id + '/script.json', null);
+  if (!ep || !script) { toast('Episode data is missing — delete it and regenerate.'); return false; }
+  player.audio.pause();
+  player.segments.forEach(s => { if (s.blobUrl) URL.revokeObjectURL(s.blobUrl); });
+  player.epId = id;
+  player.title = ep.title || script.title || '';
+  player.segments = script.segments.map((s, i) => ({ speaker: s.speaker, text: s.text, i }));
+  player.idx = -1;
+  player.playing = false;
+  renderLibrary(); // clear the previous episode's row chrome
+  if (!$('view-player').classList.contains('hidden')) renderTranscriptView();
+  return true;
+}
+
+async function segmentUrl(seg) {
+  if (seg.blobUrl) return seg.blobUrl;
+  const res = await fetch(dataUrl(segFile(player.epId, seg.i)));
+  if (!res.ok) throw new Error('audio missing');
+  const blob = await res.blob();
+  seg.blobUrl = URL.createObjectURL(new Blob([blob], { type: 'audio/mpeg' }));
+  return seg.blobUrl;
+}
+
+function prefetch(from) {
+  for (let k = from; k < Math.min(from + 2, player.segments.length); k++) {
+    const s = player.segments[k];
+    if (s && !s.blobUrl) segmentUrl(s).catch(() => {});
+  }
+}
+
+function advance(i, forcePlay) {
+  if (i >= player.segments.length) { // episode over
+    player.playing = false;
+    player.idx = player.segments.length - 1;
+    player.audio.currentTime = player.audio.duration || 0;
+    renderPlaybackUI(true);
+    return;
+  }
+  player.idx = i;
+  if (player.playing || forcePlay) void playCurrent();
+  renderPlaybackUI(true);
+}
+
+async function playCurrent() {
+  const seg = player.segments[player.idx];
+  if (!seg) return;
+  try {
+    player.audio.src = await segmentUrl(seg);
+    player.audio.playbackRate = player.speed;
+    await player.audio.play();
+    player.playing = true;
+    prefetch(player.idx + 1);
+  } catch (e) {
+    player.playing = false;
+  }
+  renderLibrary();
+  renderPlaybackUI(true);
+}
+
+function atEpisodeEnd() {
+  return player.idx >= player.segments.length - 1 && player.audio.ended;
+}
+
+// The one entry point: play/pause an episode from ANYWHERE (row or view).
+async function togglePlayback(id) {
+  if (player.epId !== id) {
+    if (!(await loadIntoPlayer(id))) return;
+    return advance(0, true);
+  }
+  if (player.playing) {
+    player.audio.pause();
+    player.playing = false;
+    renderLibrary();
+    renderPlaybackUI(true);
+    return;
+  }
+  if (player.idx < 0 || atEpisodeEnd()) return advance(player.idx < 0 ? 0 : 0, true);
+  if (player.audio.src && !player.audio.ended) {
+    player.playing = true;
+    player.audio.playbackRate = player.speed;
+    player.audio.play().catch(() => { player.playing = false; renderPlaybackUI(true); });
+    renderPlaybackUI(true);
+  } else {
+    advance(player.idx, true);
+  }
+}
+
+function rowTogglePlayback(event, id) {
+  event.stopPropagation();
+  void togglePlayback(id);
+}
+
+function cycleSpeed() {
+  player.speed = player.speed === 1 ? 1.25 : player.speed === 1.25 ? 1.5 : 1;
+  player.audio.playbackRate = player.speed;
+  $('btn-speed').innerHTML = player.speed + '&times;';
+}
+
+function playbackFraction() {
+  const n = player.segments.length;
+  if (!n || player.idx < 0) return 0;
+  const frac = player.audio.duration ? (player.audio.currentTime / player.audio.duration) : 0;
+  return Math.min(1, (player.idx + frac) / n);
+}
+
+// Surgical UI sync: update the playing row's bar/labels and the transcript
+// view if open. Full renderLibrary() only on structural changes.
+const rowRefs = new Map(); // epId → { bar, stage, btn }
+function renderPlaybackUI(structural) {
+  const ref = rowRefs.get(player.epId);
+  if (ref) {
+    if (ref.bar) ref.bar.style.width = (playbackFraction() * 100) + '%';
+    if (ref.stage) {
+      const loaded = player.idx >= 0;
+      ref.stage.className = loaded ? 'stage' : 'stage ok';
+      ref.stage.textContent = player.playing
+        ? 'Playing ' + (player.idx + 1) + '/' + player.segments.length
+        : (loaded ? 'Paused ' + (player.idx + 1) + '/' + player.segments.length : 'Ready');
+    }
+    if (ref.btn) ref.btn.innerHTML = player.playing ? '&#10074;&#10074;' : '&#9654;';
+  }
+  if (!$('view-player').classList.contains('hidden') && player.epId === viewEpId) {
+    $('btn-play').innerHTML = player.playing ? '&#10074;&#10074;' : (atEpisodeEnd() ? '&#8635;' : '&#9654;');
+    $('bar-fill').style.width = (playbackFraction() * 100) + '%';
+    if (structural) highlightTranscript();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Library UI
+// ---------------------------------------------------------------------------
+
+function stageInfo(ep) {
+  if (ep.status === 'queued') {
+    return (ep.notBefore && Date.now() < ep.notBefore)
+      ? { label: 'Hiccup — retrying shortly…', pct: 4 }
+      : { label: 'Queued…', pct: 4 };
+  }
+  if (ep.segCount) {
+    return {
+      label: 'Recording the hosts… ' + (ep.doneCount || 0) + '/' + ep.segCount,
+      pct: 30 + 68 * (ep.doneCount || 0) / ep.segCount,
+    };
+  }
+  const mins = ep.startedAt ? Math.max(0, Math.round((Date.now() - Date.parse(ep.startedAt)) / 60000)) : 0;
+  return { label: 'Researching & writing…' + (mins >= 1 ? ' (' + mins + 'm)' : ''), pct: 14 };
+}
+
+function renderLibrary() {
+  const list = $('ep-list');
+  rowRefs.clear();
+  if (!episodes.length) {
+    list.innerHTML = '<div class="empty">Nothing yet — generate your first episode above.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  for (const ep of episodes) {
+    const row = document.createElement('div');
+    const busy = ep.status === 'queued' || ep.status === 'working';
+    const isCurrent = ep.id === player.epId;
+    row.className = 'ep ' + (ep.status === 'ready' ? 'ready' : busy ? 'busy' : '')
+      + (isCurrent && player.playing ? ' playing-now' : '');
+    const icon = ep.source.type === 'topic' ? '&#128270;'
+      : ep.source.type === 'url' ? '&#127760;'
+      : ep.source.type === 'file' ? '&#128206;'
+      : '&#128196;';
+    const meta = [ep.lengthMin + ' min', ep.source.label, new Date(ep.createdAt).toLocaleDateString()]
+      .filter(Boolean).join(' · ');
+
+    const side = document.createElement('div');
+    side.className = 'side';
+    if (busy) {
+      const s = stageInfo(ep);
+      side.innerHTML = '<div class="stage">' + s.label + '</div>'
+        + '<div class="minibar"><div class="f" style="width:' + s.pct + '%"></div></div>'
+        + '<div class="actions">'
+        + '<button class="tiny" onclick="stopEpisode(event, \'' + ep.id + '\')">Stop</button>'
+        + '<button class="tiny warn" onclick="deleteEpisode(event, \'' + ep.id + '\')">Delete</button>'
+        + '</div>';
+    } else if (ep.status === 'failed' || ep.status === 'stopped') {
+      const label = ep.status === 'stopped'
+        ? '<div class="stage">Stopped' + (ep.segCount ? ' — ' + (ep.doneCount || 0) + '/' + ep.segCount + ' recorded' : '') + '</div>'
+        : '<div class="stage err" title="' + esc(ep.error || '') + '">' + esc((ep.error || 'Failed').slice(0, 90)) + '</div>';
+      side.innerHTML = label
+        + '<div class="actions">'
+        + '<button class="tiny" onclick="retryEpisode(event, \'' + ep.id + '\')">Resume</button>'
+        + '<button class="tiny warn" onclick="deleteEpisode(event, \'' + ep.id + '\')">Delete</button>'
+        + '</div>';
+    } else {
+      const loaded = isCurrent && player.idx >= 0;
+      const stage = document.createElement('div');
+      stage.className = loaded ? 'stage' : 'stage ok';
+      stage.textContent = loaded
+        ? (player.playing ? 'Playing ' : 'Paused ') + (player.idx + 1) + '/' + player.segments.length
+        : 'Ready';
+      // The progress bar appears only once the episode is loaded — an empty
+      // gray bar on a fresh row reads as "incomplete", not "ready".
+      let bar = null;
+      if (isCurrent) {
+        bar = document.createElement('div');
+        bar.className = 'minibar';
+        bar.innerHTML = '<div class="f" style="width:' + (playbackFraction() * 100) + '%"></div>';
+      }
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      actions.innerHTML =
+        '<button class="tiny warn" onclick="deleteEpisode(event, \'' + ep.id + '\')">Delete</button>'
+        + '<button class="tiny" onclick="openPlayerView(event, \'' + ep.id + '\')">Transcript</button>'
+        + '<button class="rowplay" onclick="rowTogglePlayback(event, \'' + ep.id + '\')">'
+        + (isCurrent && player.playing ? '&#10074;&#10074;' : '&#9654;') + '</button>';
+      side.appendChild(stage);
+      if (bar) side.appendChild(bar);
+      side.appendChild(actions);
+      rowRefs.set(ep.id, {
+        stage,
+        bar: bar ? bar.firstElementChild : null,
+        btn: actions.querySelector('.rowplay'),
+      });
+    }
+
+    const info = document.createElement('div');
+    info.className = 'info';
+    info.innerHTML = '<div class="t">' + esc(ep.title || ep.source.value) + '</div><div class="m">' + esc(meta) + '</div>';
+    const art = document.createElement('div');
+    art.className = 'art';
+    art.innerHTML = icon + (ep.status === 'ready' ? '<div class="art-play">&#9654;</div>' : '');
+    row.appendChild(art);
+    row.appendChild(info);
+    row.appendChild(side);
+    if (ep.status === 'ready') {
+      // Row body = play/pause too (the most natural tap target).
+      row.addEventListener('click', () => void togglePlayback(ep.id));
+    }
+    list.appendChild(row);
+  }
+}
+
+function newEpisode(source) {
+  return {
+    id: 'ep-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+    createdAt: new Date().toISOString(),
+    source, lengthMin: chosenLen,
+    status: 'queued', title: '', tagline: '', meta: '', segCount: 0, doneCount: 0,
+  };
+}
+
+async function startEpisode(ep) {
+  episodes.unshift(ep);
+  renderLibrary();
+  await saveEpisodes().catch(() => {});
+  void tick();
+}
+
+async function createEpisode() {
+  const source = detectSource($('source-input').value);
+  if (!source) return toast('Paste an arXiv link, a URL, type a topic — or attach a document.');
+  $('source-input').value = '';
+  await startEpisode(newEpisode(source));
+}
+
+async function createFileEpisode(file) {
+  if (!/\.(pdf|docx|txt|md|csv)$/i.test(file.name)) {
+    return toast('Supported documents: .pdf, .docx, .txt, .md, .csv');
+  }
+  if (file.size > 40 * 1024 * 1024) return toast('That file is over 40 MB — too large.');
+  const ep = newEpisode({ type: 'file', value: '', label: file.name });
+  const stored = 'uploads/' + ep.id + '/' + file.name.replace(/[^\w.\- ]+/g, '_');
+  ep.source.value = 'apps/' + APP_FOLDER + '/data/' + stored; // agent needs the workspace-relative path
+  ep.storedFile = stored;
+  ep.title = file.name.replace(/\.[a-z0-9]+$/i, '');
+  try {
+    await dataPut(stored, file); // stored first so the agent (and any resume) can read it
+  } catch (e) {
+    return toast('Upload failed: ' + e.message);
+  }
+  await startEpisode(ep);
+}
+
+function retryEpisode(event, id) {
+  event.stopPropagation();
+  const ep = findEp(id);
+  if (!ep) return;
+  ep.status = 'queued';
+  ep.error = undefined;
+  ep.resumes = 0;
+  ep.quickRetries = 0;
+  ep.notBefore = undefined;
+  renderLibrary();
+  void tick();
+}
+
+// Stop = cancel the server-side run (best-effort) and park the episode.
+// Whatever was already recorded is kept; Resume picks up from there.
+async function stopEpisode(event, id) {
+  event.stopPropagation();
+  const ep = findEp(id);
+  if (!ep) return;
+  if (ep.status === 'working') {
+    api('/_rowboat/copilot/cancel', {}).catch(() => {});
+  }
+  ep.status = 'stopped';
+  ep.error = undefined;
+  renderLibrary();
+  await saveEpisodes().catch(() => {});
+}
+
+const pendingDelete = new Set();
+async function deleteEpisode(event, id) {
+  event.stopPropagation();
+  if (!pendingDelete.has(id)) { // two-tap confirm, no blocking dialogs
+    pendingDelete.add(id);
+    const btn = event.target;
+    btn.textContent = 'Really delete?';
+    setTimeout(() => {
+      pendingDelete.delete(id);
+      if (btn.isConnected) btn.textContent = 'Delete';
+    }, 3000);
+    return;
+  }
+  pendingDelete.delete(id);
+  const ep = findEp(id);
+  if (ep && ep.status === 'working') {
+    // Kill the run first, and give the agent a beat to abort so a final
+    // segment doesn't land after we've swept the folder.
+    await api('/_rowboat/copilot/cancel', {}).catch(() => {});
+    ep.status = 'stopped';
+    await sleepMs(1200);
+  }
+  if (player.epId === id) { player.audio.pause(); player.playing = false; player.epId = null; }
+  episodes = episodes.filter(e => e.id !== id);
+  renderLibrary();
+  await saveEpisodes().catch(() => {});
+  for (const dir of ['episodes/' + id, 'uploads/' + id]) {
+    const entries = await dataList(dir);
+    for (const e of entries) { if (e.kind === 'file') await dataDelete(e.path); }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Transcript view (optional) — a deeper look at the same global playback
+// ---------------------------------------------------------------------------
+
+let viewEpId = null;
+
+async function openPlayerView(event, id) {
+  if (event) event.stopPropagation();
+  const ep = findEp(id);
+  if (!ep || ep.status !== 'ready') return;
+  if (!(await loadIntoPlayer(id))) return;
+  viewEpId = id;
+  $('ep-title').textContent = player.title;
+  $('ep-meta').textContent = [ep.source.label, ep.lengthMin + ' min'].filter(Boolean).join(' · ');
+  $('ep-tagline').textContent = ep.tagline || '';
+  renderTranscriptView();
+  document.title = 'Podcast Generator — ' + (player.title || 'Episode');
+  $('view-home').classList.add('hidden');
+  $('view-player').classList.remove('hidden');
+  renderPlaybackUI(true);
+}
+
+function closePlayerView() {
+  // Playback keeps going — only the view goes away.
+  viewEpId = null;
+  $('view-player').classList.add('hidden');
+  $('view-home').classList.remove('hidden');
+  document.title = 'Podcast Generator';
+  renderLibrary();
+}
+
+function renderTranscriptView() {
+  const box = $('transcript');
+  box.innerHTML = '';
+  for (const seg of player.segments) {
+    const el = document.createElement('div');
+    el.className = 'seg';
+    el.dataset.speaker = seg.speaker;
+    el.innerHTML = '<div class="who">' + seg.speaker + '</div>'
+      + '<div class="txt"><div class="name">' + speakerName(seg.speaker) + '</div>'
+      + '<div>' + esc(seg.text) + '</div></div>';
+    el.addEventListener('click', () => { player.playing = true; advance(seg.i, true); });
+    seg.el = el;
+    box.appendChild(el);
+  }
+  highlightTranscript();
+}
+
+function highlightTranscript() {
+  player.segments.forEach((s, i) => { if (s.el) s.el.classList.toggle('current', i === player.idx); });
+  const cur = player.segments[player.idx];
+  if (cur && cur.el) cur.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function toggleFromView() {
+  if (viewEpId) void togglePlayback(viewEpId);
+}
+
+// ---------------------------------------------------------------------------
+// Boot: load the library, reconcile against disk, let the tick loop drive
+// ---------------------------------------------------------------------------
+
+// Sweep data folders whose episode no longer exists (e.g. deleted while a
+// dying run wrote one last file).
+async function sweepOrphans() {
+  const known = new Set(episodes.map(e => e.id));
+  for (const root of ['episodes', 'uploads']) {
+    for (const d of await dataList(root)) {
+      if (d.kind !== 'dir') continue;
+      const id = d.path.split('/').pop();
+      if (known.has(id)) continue;
+      for (const f of await dataList(root + '/' + id)) {
+        if (f.kind === 'file') await dataDelete(f.path);
+      }
+    }
+  }
+}
+
+(async function boot() {
+  await Promise.all([loadEpisodes(), loadVoiceSettings()]);
+  for (const ep of episodes) {
+    // Migrate any legacy in-flight status to the new model. The run (if any)
+    // lives server-side; reconcile + the stall probe decide its fate.
+    if (['researching', 'fetching', 'scripting', 'voicing'].includes(ep.status)) {
+      ep.status = 'working';
+      if (!ep.startedAt) ep.startedAt = ep.createdAt;
+    }
+    if (ep.status === 'working' || ep.status === 'ready') {
+      await reconcileEpisode(ep);
+    }
+  }
+  renderLibrary();
+  await saveEpisodes().catch(() => {});
+  void sweepOrphans();
+  void tick();
+})();
+</script>
+</body>
+</html>
